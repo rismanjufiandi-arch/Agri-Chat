@@ -1172,13 +1172,25 @@ input[type='range']::-moz-range-progress {
 }
 
 /* ============================================================================
-   HIDE DEVELOPER PANELS - Keep chat clean for end users
+   HIDE DEVELOPER & UNNECESSARY UI ELEMENTS
    ============================================================================ */
+
+/* Hide developer panels */
 .code-editor {
   display: none !important;
 }
 
 .dashboard-panel {
+  display: none !important;
+}
+
+/* Hide unnecessary header action buttons */
+.header-actions {
+  display: none !important;
+}
+
+/* Hide chat header action buttons */
+.chat-header-actions {
   display: none !important;
 }
 

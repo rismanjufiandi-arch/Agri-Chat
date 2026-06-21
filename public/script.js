@@ -1,73 +1,238 @@
-const form = document.getElementById('chat-form');
-const input = document.getElementById('user-input');
-const chatBox = document.getElementById('chat-box');
+/**
+ * Chatbot Frontend Script
+ * Handles chat form submission, message display, and API communication with backend
+ */
 
-// Array untuk menyimpan riwayat percakapan biar chatbot-nya punya ingatan (multi-turn)
-let conversationHistory = [];
+(function () {
+  // ============================================================================
+  // Configuration
+  // ============================================================================
+  const CONFIG = {
+    chatFormId: 'chat-form',
+    userInputId: 'user-input',
+    chatBoxId: 'chat-box',
+    apiEndpoint: '/api/chat',
+    thinkingMessage: 'Thinking...',
+    errorMessage: 'Failed to get response from server.',
+  };
 
-form.addEventListener('submit', async function (e) {
-    e.preventDefault();
+  // ============================================================================
+  // State Management
+  // ============================================================================
+  let conversation = []; // Maintains multi-turn conversation history
+  let isWaitingForResponse = false; // Prevents double submissions
 
-    const userMessage = input.value.trim();
-    if (!userMessage) return;
+  // ============================================================================
+  // DOM References
+  // ============================================================================
+  const chatForm = document.getElementById(CONFIG.chatFormId);
+  const userInput = document.getElementById(CONFIG.userInputId);
+  const chatBox = document.getElementById(CONFIG.chatBoxId);
 
-    // 1. Tampilkan pesan user ke layar chat
-    appendMessage('user', userMessage);
-    input.value = '';
+  // ============================================================================
+  // Helper Functions
+  // ============================================================================
 
-    // Masukkan pesan user ke riwayat percakapan
-    conversationHistory.push({ role: 'user', text: userMessage });
+  /**
+   * Creates and appends a message to the chat box
+   * @param {string} text - The message text
+   * @param {string} role - Either 'user' or 'bot'
+   * @param {string} [elementId] - Optional ID for updating message later
+   */
+  function addMessageToChat(text, role, elementId = null) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message message-${role}`;
+    messageDiv.textContent = text;
+    if (elementId) {
+      messageDiv.id = elementId;
+    }
+    chatBox.appendChild(messageDiv);
+    // Auto-scroll to bottom
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
 
-    // 2. Buat elemen pesan sementara untuk animasi loading bot
-    const botMessageElement = document.createElement('div');
-    botMessageElement.classList.add('message', 'bot');
-    botMessageElement.textContent = 'Gemini is thinking...';
-    chatBox.appendChild(botMessageElement);
+  /**
+   * Converts simple markdown to HTML
+   * Supports: bold, italic, code, code blocks, lists, headers
+   * @param {string} text - The markdown text
+   * @returns {string} HTML string
+   */
+  function markdownToHtml(text) {
+    let html = text;
+
+    // Headers (# → h2, ## → h3, etc.)
+    html = html.replace(/^### (.*?)$/gm, '<h4>$1</h4>');
+    html = html.replace(/^## (.*?)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^# (.*?)$/gm, '<h2>$1</h2>');
+
+    // Code blocks (```code```)
+    html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+
+    // Inline code (`code`)
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    // Bold (**text**)
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+    // Italic (*text*)
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+    // Lists (- item)
+    html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
+    html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+
+    // Line breaks
+    html = html.replace(/\n/g, '<br>');
+
+    return html;
+  }
+
+  /**
+   * Updates an existing message in the chat box
+   * @param {string} elementId - The ID of the message element to update
+   * @param {string} newText - The new text content
+   * @param {boolean} [isMarkdown=false] - Whether to parse as markdown
+   */
+  function updateMessage(elementId, newText, isMarkdown = false) {
+    const messageElement = document.getElementById(elementId);
+    if (messageElement) {
+      messageElement.classList.remove('loading');
+      if (isMarkdown) {
+        messageElement.innerHTML = markdownToHtml(newText);
+      } else {
+        messageElement.textContent = newText;
+      }
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+  }
+
+  /**
+   * Builds the request payload for the API
+   * @returns {Object} The conversation payload
+   */
+  function buildRequestPayload() {
+    return {
+      conversation: conversation,
+    };
+  }
+
+  /**
+   * Sends a message to the backend API
+   * @param {Object} payload - The request payload
+   * @returns {Promise<Object>} The response from the server
+   */
+  async function sendMessageToAPI(payload) {
+    const response = await fetch(CONFIG.apiEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  }
+
+  /**
+   * Handles the chat form submission
+   * @param {Event} event - The form submission event
+   */
+  async function handleFormSubmit(event) {
+    event.preventDefault();
+
+    // Prevent double submission
+    if (isWaitingForResponse) {
+      return;
+    }
+
+    const userMessage = userInput.value.trim();
+
+    // Validate input
+    if (!userMessage) {
+      return;
+    }
+
+    // Set waiting flag
+    isWaitingForResponse = true;
+
+    // Add user message to chat
+    addMessageToChat(userMessage, 'user');
+
+    // Add user message to conversation history
+    conversation.push({
+      role: 'user',
+      text: userMessage,
+    });
+
+    // Clear input field
+    userInput.value = '';
+
+    // Show loading animation with a unique ID so we can replace it later
+    const thinkingMessageId = `bot-message-${Date.now()}`;
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message message-bot loading';
+    messageDiv.id = thinkingMessageId;
+    messageDiv.innerHTML = '<span class="loader"></span>';
+    chatBox.appendChild(messageDiv);
     chatBox.scrollTop = chatBox.scrollHeight;
 
     try {
-        // 3. Tembak endpoint API backend /api/chat menggunakan fetch()
-        const response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                conversation: conversationHistory // Mengirim seluruh riwayat chat
-            }),
-        });
+      // Build and send request payload
+      const payload = buildRequestPayload();
+      const response = await sendMessageToAPI(payload);
 
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => null);
-            const errorMessage = errorData?.error || response.statusText;
-            throw new Error(`Server error: ${errorMessage}`);
-        }
+      // Validate response
+      if (!response.result || response.result.trim() === '') {
+        throw new Error('Empty response from server');
+      }
 
-        const data = await response.json();
-        
-        // 4. Jika ada jawaban dari AI, ganti teks loading dengan balasan asli
-        if (data && data.result) {
-            botMessageElement.textContent = data.result;
-            // Masukkan balasan AI ke riwayat percakapan agar obrolan terus nyambung
-            conversationHistory.push({ role: 'model', text: data.result });
-        } else {
-            botMessageElement.textContent = 'Sorry, no response received.';
-        }
+      const botMessage = response.result;
+
+      // Update conversation history with bot response
+      conversation.push({
+        role: 'model',
+        text: botMessage,
+      });
+
+      // Replace loading animation with actual response (with markdown support)
+      updateMessage(thinkingMessageId, botMessage, true);
 
     } catch (error) {
-        console.error('Error fetching response:', error);
-        botMessageElement.textContent = 'Failed to get response from server.';
-    } finally {
-        // Pastikan layar otomatis scroll ke baris paling bawah
-        chatBox.scrollTop = chatBox.scrollHeight;
-    }
-});
+      // Log error for debugging
+      console.error('Error sending message:', error);
 
-// Fungsi pembantu untuk mencetak balon chat di layar
-function appendMessage(sender, text) {
-    const msg = document.createElement('div');
-    msg.classList.add('message', sender);
-    msg.textContent = text;
-    chatBox.appendChild(msg);
-    chatBox.scrollTop = chatBox.scrollHeight;
-}
+      // Show error message to user
+      updateMessage(thinkingMessageId, CONFIG.errorMessage);
+
+      // Remove the last user message from conversation on error to keep it in sync
+      conversation.pop();
+
+    } finally {
+      // Reset waiting flag to allow next submission
+      isWaitingForResponse = false;
+
+      // Focus back on input for better UX
+      userInput.focus();
+    }
+  }
+
+  // ============================================================================
+  // Event Listeners
+  // ============================================================================
+  if (chatForm) {
+    chatForm.addEventListener('submit', handleFormSubmit);
+  }
+
+  // ============================================================================
+  // Initialization
+  // ============================================================================
+  if (userInput) {
+    userInput.focus();
+  }
+
+})();

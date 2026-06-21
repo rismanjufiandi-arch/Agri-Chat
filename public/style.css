@@ -27,6 +27,8 @@ h1 {
   border-radius: 5px;
   background-color: #fafafa;
   margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
 }
 
 .message {
@@ -34,20 +36,19 @@ h1 {
   padding: 12px 16px;
   border-radius: 12px;
   max-width: 85%;
-  display: inline-block;
   word-wrap: break-word;
   line-height: 1.6;
 }
 
 .message.user {
   background-color: #d1e7ff;
-  float: right;
+  align-self: flex-end;
   text-align: right;
 }
 
 .message.bot {
   background-color: #dff6dd;
-  float: left;
+  align-self: flex-start;
   text-align: left;
 }
 

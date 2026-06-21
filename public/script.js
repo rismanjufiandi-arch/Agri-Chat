@@ -77,12 +77,30 @@
     // Italic (*text*)
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
-    // Lists (- item)
+    // Numbered lists (1., 2., 3., etc.)
+    html = html.replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>');
+    
+    // Bullet lists (- item)
     html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
-    html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+    
+    // Wrap consecutive list items in ul
+    html = html.replace(/(<li>.*?<\/li>)/s, '<ul>$1</ul>');
+    html = html.replace(/<\/ul>\s*<ul>/g, '');
 
-    // Line breaks
+    // Double line breaks → paragraph separation
+    html = html.replace(/\n\n+/g, '</p><p>');
+    
+    // Single line breaks → br
     html = html.replace(/\n/g, '<br>');
+    
+    // Wrap in paragraph
+    html = '<p>' + html + '</p>';
+    html = html.replace(/<p><h/g, '<h');
+    html = html.replace(/<\/h\d+><\/p>/g, '</h>');
+    html = html.replace(/<p><ul/g, '<ul');
+    html = html.replace(/<\/ul><\/p>/g, '</ul>');
+    html = html.replace(/<p><pre/g, '<pre');
+    html = html.replace(/<\/pre><\/p>/g, '</pre>');
 
     return html;
   }

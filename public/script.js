@@ -3,7 +3,8 @@
  * Handles chat form submission, message display, and API communication with backend
  */
 
-(function () {
+// Wait for DOM to be ready
+document.addEventListener('DOMContentLoaded', function() {
   // ============================================================================
   // Configuration
   // ============================================================================
@@ -28,6 +29,12 @@
   const userInput = document.getElementById(CONFIG.userInputId);
   const sendBtn = document.querySelector('.' + CONFIG.sendBtnClass);
   const chatBox = document.getElementById(CONFIG.chatBoxId);
+
+  // Debug logging
+  console.log('Agri Chat initialized');
+  console.log('User Input:', userInput);
+  console.log('Send Button:', sendBtn);
+  console.log('Chat Box:', chatBox);
 
   // ============================================================================
   // Helper Functions
@@ -173,17 +180,22 @@
    * @param {Event} event - The form submission event
    */
   async function handleFormSubmit(event) {
-    event.preventDefault();
+    if (event && event.preventDefault) {
+      event.preventDefault();
+    }
 
     // Prevent double submission
     if (isWaitingForResponse) {
+      console.log('Already waiting for response');
       return;
     }
 
     const userMessage = userInput.value.trim();
+    console.log('User message:', userMessage);
 
     // Validate input
     if (!userMessage) {
+      console.log('Empty message');
       return;
     }
 
@@ -201,6 +213,7 @@
 
     // Clear input field
     userInput.value = '';
+    userInput.focus();
 
     // Show loading animation with a unique ID so we can replace it later
     const thinkingMessageId = `bot-message-${Date.now()}`;
@@ -227,7 +240,10 @@
     try {
       // Build and send request payload
       const payload = buildRequestPayload();
+      console.log('Sending payload:', payload);
+      
       const response = await sendMessageToAPI(payload);
+      console.log('API Response:', response);
 
       // Validate response
       if (!response.result || response.result.trim() === '') {
@@ -268,17 +284,27 @@
   // Event Listeners
   // ============================================================================
   if (sendBtn) {
-    sendBtn.addEventListener('click', handleFormSubmit);
+    console.log('Attaching click listener to send button');
+    sendBtn.addEventListener('click', function(e) {
+      console.log('Send button clicked');
+      handleFormSubmit(e);
+    });
+  } else {
+    console.error('Send button not found!');
   }
 
   // Allow Enter key to send message
   if (userInput) {
+    console.log('Attaching keypress listener to input');
     userInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
+        console.log('Enter key pressed');
         e.preventDefault();
         handleFormSubmit({ preventDefault: () => {} });
       }
     });
+  } else {
+    console.error('User input not found!');
   }
 
   // ============================================================================
@@ -286,6 +312,6 @@
   // ============================================================================
   if (userInput) {
     userInput.focus();
+    console.log('Chat initialized and ready!');
   }
-
-})();
+});

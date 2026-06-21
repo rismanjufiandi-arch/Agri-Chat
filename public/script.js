@@ -8,8 +8,8 @@
   // Configuration
   // ============================================================================
   const CONFIG = {
-    chatFormId: 'chat-form',
     userInputId: 'user-input',
+    sendBtnClass: 'send-btn',
     chatBoxId: 'chat-box',
     apiEndpoint: '/api/chat',
     thinkingMessage: 'Thinking...',
@@ -25,8 +25,8 @@
   // ============================================================================
   // DOM References
   // ============================================================================
-  const chatForm = document.getElementById(CONFIG.chatFormId);
   const userInput = document.getElementById(CONFIG.userInputId);
+  const sendBtn = document.querySelector('.' + CONFIG.sendBtnClass);
   const chatBox = document.getElementById(CONFIG.chatBoxId);
 
   // ============================================================================
@@ -41,11 +41,18 @@
    */
   function addMessageToChat(text, role, elementId = null) {
     const messageDiv = document.createElement('div');
-    messageDiv.className = `message message-${role}`;
-    messageDiv.textContent = text;
+    messageDiv.className = `message ${role}`;
+    
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'message-content';
+    contentDiv.textContent = text;
+    
+    messageDiv.appendChild(contentDiv);
+    
     if (elementId) {
-      messageDiv.id = elementId;
+      contentDiv.id = elementId;
     }
+    
     chatBox.appendChild(messageDiv);
     // Auto-scroll to bottom
     chatBox.scrollTop = chatBox.scrollHeight;
@@ -114,7 +121,12 @@
   function updateMessage(elementId, newText, isMarkdown = false) {
     const messageElement = document.getElementById(elementId);
     if (messageElement) {
-      messageElement.classList.remove('loading');
+      // Remove loading class from parent
+      const parentMessage = messageElement.closest('.message');
+      if (parentMessage) {
+        parentMessage.classList.remove('loading');
+      }
+      
       if (isMarkdown) {
         messageElement.innerHTML = markdownToHtml(newText);
       } else {
@@ -193,9 +205,22 @@
     // Show loading animation with a unique ID so we can replace it later
     const thinkingMessageId = `bot-message-${Date.now()}`;
     const messageDiv = document.createElement('div');
-    messageDiv.className = 'message message-bot loading';
-    messageDiv.id = thinkingMessageId;
-    messageDiv.innerHTML = '<span class="loader"></span>';
+    messageDiv.className = 'message bot loading';
+    
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'message-content';
+    contentDiv.id = thinkingMessageId;
+    
+    const loaderDiv = document.createElement('div');
+    loaderDiv.className = 'loader';
+    loaderDiv.innerHTML = `
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+    `;
+    
+    contentDiv.appendChild(loaderDiv);
+    messageDiv.appendChild(contentDiv);
     chatBox.appendChild(messageDiv);
     chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -242,8 +267,18 @@
   // ============================================================================
   // Event Listeners
   // ============================================================================
-  if (chatForm) {
-    chatForm.addEventListener('submit', handleFormSubmit);
+  if (sendBtn) {
+    sendBtn.addEventListener('click', handleFormSubmit);
+  }
+
+  // Allow Enter key to send message
+  if (userInput) {
+    userInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleFormSubmit({ preventDefault: () => {} });
+      }
+    });
   }
 
   // ============================================================================

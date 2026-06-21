@@ -1170,3 +1170,26 @@ input[type='range']::-moz-range-progress {
 .animate-pulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* ============================================================================
+   HIDE DEVELOPER PANELS - Keep chat clean for end users
+   ============================================================================ */
+.code-editor {
+  display: none !important;
+}
+
+.dashboard-panel {
+  display: none !important;
+}
+
+/* Ensure chat window takes full available space */
+.chat-window {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+
+/* Fix input area z-index to prevent overlap */
+.input-area {
+  position: relative;
+  z-index: 10;
+}
